@@ -12,10 +12,16 @@ public partial class MainWindow : Window
     private readonly ConnectionModel _model;
     private readonly ConnectionController _connectionController;
     private readonly H264Decoder _decoder;
+    private LastConnection? _pendingConnection;
 
     public MainWindow()
     {
         InitializeComponent();
+        if (LastConnection.Load() is { } saved)
+        {
+            IpTextBox.Text = saved.Host;
+            PortTextBox.Text = saved.Port.ToString();
+        }
 
         FFmpegService.Initialize();
 
@@ -47,7 +53,7 @@ public partial class MainWindow : Window
 
         if (!int.TryParse(
                 PortTextBox.Text,
-                out int port))
+                out int port) || port is < 1 or > 65535)
         {
             StatusText.Text = "🔴 Puerto inválido";
             return;
@@ -55,6 +61,7 @@ public partial class MainWindow : Window
 
         StatusText.Text = "🟡 Conectando...";
         ConnectButton.IsEnabled = false;
+        _pendingConnection = new LastConnection(ip, port);
 
         await _connectionController.ConnectAsync(
             ip,
@@ -92,6 +99,7 @@ public partial class MainWindow : Window
             }
             else
             {
+                _pendingConnection = null;
                 StatusText.Text = "🔴 Desconectado";
                 ClientText.Text = "Celular: -";
 
@@ -120,6 +128,11 @@ public partial class MainWindow : Window
                         _decoder.Width,
                         _decoder.Height
                     );
+                    if (_pendingConnection is { } connected)
+                    {
+                        _pendingConnection = null;
+                        connected.Save();
+                    }
                 });
 
                 Native.WriteFrame(bgrFrame);
