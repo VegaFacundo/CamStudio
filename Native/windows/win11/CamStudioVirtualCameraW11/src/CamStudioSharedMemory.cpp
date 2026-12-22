@@ -2,11 +2,23 @@
 #include "CamStudioSharedMemory.h"
 
 #include <cstring>
+#include <cstdio>
 
 namespace
 {
     constexpr const wchar_t* SHARED_MEMORY_NAME =
         L"CamStudioVirtualCameraSharedMemory";
+
+    void TraceMapping(const wchar_t* operation, DWORD error)
+    {
+        DWORD session = 0;
+        const DWORD pid = GetCurrentProcessId();
+        ProcessIdToSessionId(pid, &session);
+        wchar_t message[256];
+        swprintf_s(message, L"CamStudio W11: %ls %ls pid=%lu session=%lu error=%lu\n",
+            operation, SHARED_MEMORY_NAME, pid, session, error);
+        OutputDebugStringW(message);
+    }
 
     struct SharedMemoryHeader
     {
@@ -53,19 +65,22 @@ bool CamStudioSharedMemory::Open(
 
     m_mapping =
         OpenFileMappingW(
-            FILE_MAP_ALL_ACCESS,
+            FILE_MAP_READ,
             FALSE,
             SHARED_MEMORY_NAME
         );
 
     if (m_mapping == nullptr)
+    {
+        TraceMapping(L"OpenFileMapping", GetLastError());
         return false;
+    }
 
 
     m_memory =
         MapViewOfFile(
             m_mapping,
-            FILE_MAP_ALL_ACCESS,
+            FILE_MAP_READ,
             0,
             0,
             m_memorySize
@@ -73,6 +88,7 @@ bool CamStudioSharedMemory::Open(
 
     if (m_memory == nullptr)
     {
+        TraceMapping(L"MapViewOfFile", GetLastError());
         CloseHandle(m_mapping);
         m_mapping = nullptr;
 
@@ -89,6 +105,7 @@ bool CamStudioSharedMemory::Open(
     if (header->width != width ||
         header->height != height)
     {
+        TraceMapping(L"Unexpected dimensions", ERROR_INVALID_DATA);
         UnmapViewOfFile(m_memory);
         m_memory = nullptr;
 
@@ -102,6 +119,7 @@ bool CamStudioSharedMemory::Open(
     m_frameNumber =
         header->frameNumber;
 
+    TraceMapping(L"Reader ready", ERROR_SUCCESS);
     return true;
 }
 
@@ -186,6 +204,7 @@ bool CamStudioSharedMemory::CreateOrOpen(
     header->frameSize = 0;
     header->frameNumber = 0;
 
+    TraceMapping(L"Writer ready", ERROR_SUCCESS);
     m_frameNumber = 0;
 
     return true;

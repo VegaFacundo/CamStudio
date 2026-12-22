@@ -22,7 +22,7 @@ STDAPI DllGetClassObject(
     REFIID riid,
     LPVOID* ppv)
 {
-    printf("DllGetClassObject called!\n");
+    OutputDebugStringW(L"CamStudio W11: DllGetClassObject\n");
     if (ppv == nullptr)
         return E_POINTER;
 

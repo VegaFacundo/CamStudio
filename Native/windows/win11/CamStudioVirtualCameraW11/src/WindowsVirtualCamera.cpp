@@ -80,21 +80,13 @@ bool WindowsVirtualCamera::Initialize(int width, int height, int fps)
     printf("Starting IMFVirtualCamera\n");
     printf("========================================\n");
 
-    SetLastError(ERROR_SUCCESS);
-
     printf("[1] Calling m_virtualCamera->Start(nullptr)...\n");
     fflush(stdout);
 
     hr = m_virtualCamera->Start(nullptr);
 
-    DWORD lastError = GetLastError();
-
     printf("[2] Start returned\n");
     printf("    HRESULT       = 0x%08X\n", (unsigned int)hr);
-    printf("    HRESULT_CODE  = 0x%08X\n", (unsigned int)HRESULT_CODE(hr));
-    printf("    GetLastError  = %lu (0x%08lX)\n",
-        (unsigned long)lastError,
-        (unsigned long)lastError);
 
     if (SUCCEEDED(hr))
     {
@@ -113,8 +105,8 @@ bool WindowsVirtualCamera::Initialize(int width, int height, int fps)
             FORMAT_MESSAGE_FROM_SYSTEM |
             FORMAT_MESSAGE_IGNORE_INSERTS,
             nullptr,
-            HRESULT_CODE(hr),
-            MAKELANGID(LANG_ENGLISH, SUBLANG_ENGLISH_US),
+            HRESULT_FACILITY(hr) == FACILITY_WIN32 ? HRESULT_CODE(hr) : static_cast<DWORD>(hr),
+            0,
             (LPSTR)&message,
             0,
             nullptr
@@ -130,9 +122,8 @@ bool WindowsVirtualCamera::Initialize(int width, int height, int fps)
             printf("    FormatMessage could not decode error\n");
         }
 
-        printf("\n");
-        printf("    This means Start() failed BEFORE our DllGetClassObject.\n");
-        printf("    Our COM provider was not reached.\n");
+        if (hr == CO_E_ERRORINDLL)
+            printf("    CO_E_ERRORINDLL: check registered DLL, dependencies and DllGetClassObject.\n");
 
         fflush(stdout);
 
